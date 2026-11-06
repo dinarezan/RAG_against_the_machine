@@ -1,2 +1,5 @@
+.venv
 .vscode
+.python-version
+__pycache__
 vllm-0.10.1
