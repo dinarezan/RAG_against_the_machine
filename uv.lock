@@ -809,7 +809,7 @@ dependencies = [
 [package.metadata]
 requires-dist = [
     { name = "attr-dot-dict", specifier = ">=0.1.0" },
-    { name = "chunklet-py", extras = ["code"], specifier = ">=3.0.1" },
+    { name = "chunklet-py", extras = ["code"], specifier = ">=2.3.0" },
     { name = "flake8", specifier = ">=7.5.0" },
     { name = "littletree", specifier = ">=0.9.1" },
     { name = "mypy", specifier = ">=2.4.1" },
