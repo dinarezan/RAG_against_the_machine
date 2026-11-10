@@ -7,6 +7,7 @@ requires-python = ">=3.11"
 dependencies = [
     "attr-dot-dict>=0.1.0",
     "chunklet-py[code]>=2.3.0",
+    "fire>=0.7.1",
     "flake8>=7.5.0",
     "littletree>=0.9.1",
     "mypy>=2.4.1",

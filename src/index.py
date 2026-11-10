@@ -35,18 +35,19 @@ def character_counter(text: str) -> int:
     return len(text)
 
 
-class Index:
-    def __init__(self):
+class Chunker:
+    def __init__(self, chunk_size: int, save_dir: str):
         self.doc_chunker = DocumentChunker(
             lang="en",
             max_section_breaks=2,
-            max_tokens=2000,
+            max_tokens=chunk_size,
             token_counter=character_counter
         )
         self.code_chunker = CodeChunker(
-            max_tokens=2000,
+            max_tokens=chunk_size,
             token_counter=character_counter
         )
+        self.save_dir: Path = Path(save_dir)
 
     @staticmethod
     def _to_minimal_source(chunks: list[DotDict], path: str) -> list[MinimalSource]:
@@ -61,16 +62,16 @@ class Index:
             try:
                 results.append(MinimalSource(file_path=path,
                                             first_character_index=start,
-                                            last_character_index=end))
+                                            last_character_index=end).model_dump())
             except ValidationError:
                 pass
         return results
 
-    @staticmethod
-    def _json_minimal_source(srcs: list[MinimalSource]) -> None:
-        path = Path("data/processed/minimal_source.json")
-        with open(path, 'w') as f:
-            json.dump(srcs, f)
+
+    def _json_minimal_source(self, srcs: list[MinimalSource]) -> None:
+        self.save_dir.parent.mkdir(parents=True, exist_ok=True)
+        with open(self.save_dir, 'w') as f:
+            json.dump(srcs, f, indent=2)
 
     def files_chunker(self, paths: list[str], type: Literal["document", "code"]) -> None:
         if type not in ("document", "code"):
