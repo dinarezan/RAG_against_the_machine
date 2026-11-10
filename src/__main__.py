@@ -2,7 +2,9 @@ from .index import load_dataset, Chunker
 from pydantic import ValidationError
 import json
 import fire
+from loguru import logger
 
+logger.disable("chunklet")
 
 DATA_INDEX = "data/proccessed/minimal_source.json"
 ANSWERED_DOCS = "datasets_public/public/AnsweredQuestions/dataset_docs_public.json"
@@ -20,10 +22,12 @@ class CLI:
         answ_code_paths = load_dataset((answered_code))
         index = Chunker(max_chunk_size, save_dir)
         index.files_chunker(answ_docs_paths, "document")
-        # index.files_chunker(answ_code_paths, "code")
+        index.files_chunker(answ_code_paths, "code")
+        index.make_minimal_source_json()
 
 
 if __name__ == "__main__":
+    
     try:
         fire.Fire(CLI)
 
