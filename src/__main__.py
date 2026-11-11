@@ -21,8 +21,9 @@ class CLI:
         answ_docs_paths = load_dataset((answered_docs))
         answ_code_paths = load_dataset((answered_code))
         index = Chunker(max_chunk_size, save_dir)
-        index.files_chunker(answ_docs_paths, "document")
-        index.files_chunker(answ_code_paths, "code")
+        # index.files_chunker(answ_docs_paths, "document")
+        # index.files_chunker(answ_code_paths, "code")
+        index.test()
         index.make_minimal_source_json()
 
 
@@ -36,8 +37,13 @@ if __name__ == "__main__":
     except json.JSONDecodeError as e:
         print("JSONDecodeError:", e)
     except ValidationError as e:
-        print("ValidationError:", e)
+        print(f"Validation error caught: {e.error_count()} error(s)")
+        for error in e.errors():
+            attr = error['loc']
+            print(f"{attr[0]}: {error['msg']} [{error['type']}]")
     except TypeError as e:
         print("TypeError:", e)
     except Exception as e:
         print("Unexpected error occured:", e)
+    except KeyboardInterrupt:
+        print("\nProgram terminated by user.")

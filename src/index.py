@@ -1,9 +1,11 @@
 from chunklet.document_chunker import DocumentChunker
 from chunklet.code_chunker import CodeChunker
+from chunklet import FileProcessingError
 from dotdict import DotDict
 from .models import RagDataset, MinimalSource
 from pydantic import ValidationError
 import json
+import re
 from typing import Literal
 from pathlib import Path
 
@@ -53,7 +55,7 @@ class Chunker:
             else:
                 self._chunkers[key] = DocumentChunker(
                     lang="en",
-                    max_section_breaks=2,
+                    overlap_percent=0,
                     max_tokens=size,
                     token_counter=character_counter
                 )
@@ -68,8 +70,11 @@ class Chunker:
                 results.append(MinimalSource(file_path=path,
                                             first_character_index=start,
                                             last_character_index=end).model_dump())
-            except ValidationError:
-                raise
+            except ValidationError as e:
+                print(f"Validation error on {path} caught: {e.error_count()} error(s)")
+                for error in e.errors():
+                    attr = error['loc']
+                    print(f"{attr[0]}: {error['msg']} [{error['type']}]")
         return results
 
     def files_chunker(self, paths: list[str], type: Literal["document", "code"]) -> None:
@@ -88,7 +93,13 @@ class Chunker:
                     if type == "code":
                         chunks = chunker.chunk_file(path=path, strict=False)
                     else:
+                        with open(path, 'r', encoding='utf-8') as f:
+                            text = f.read()
+                        # chunks = chunker.chunk_text(text=text)
                         chunks = chunker.chunk_file(path=path)
+                    break
+                except FileProcessingError as e:
+                    print("FileProcessingError:", e)
                     break
                 except (Exception, SystemExit):
                     print(f"Failed on #{i}: {Path(path)} -> reducing chunk size by half")
@@ -99,7 +110,7 @@ class Chunker:
                 failed.append(path)
                 continue
 
-            print(f"---Processed document {i}: {Path(path)} ---")
+            # print(f"---Processed document {i}: {Path(path)} ---")
             results += self._to_minimal_source(chunks, path)
 
         if failed:
@@ -110,3 +121,34 @@ class Chunker:
         self.save_dir.parent.mkdir(parents=True, exist_ok=True)
         with open(self.save_dir, 'w') as f:
             json.dump(self._results, f, indent=2)
+
+    @staticmethod
+    def exact_span(text: str, content: str):
+        words = content.split()
+        if not words:
+            return None
+        pat = re.compile(r"\s+".join(map(re.escape, words)))
+        m = pat.match(text) or pat.search(text)
+        return m.span() if m else (-1, -1)
+
+    def test(self):
+        path = "data/raw/vllm-0.10.1/docs/models/pooling_models.md"
+        text = Path(path).read_text()
+        chunker = DocumentChunker(
+                    lang="en",
+                    overlap_percent=0,
+                    token_counter=character_counter,
+                    max_tokens=self.chunk_size,
+                    max_section_breaks=1
+                )
+        chunks = chunker.chunk_file(path)
+        for i, chunk in enumerate(chunks):
+            print(f"\nChunk {i} span: {chunk.metadata.span}")
+            chunk.metadata.span = self.exact_span(text, chunk.content)
+            s, e = chunk.metadata.span
+            print("New span:", chunk.metadata.span)
+            print(f"content1: {repr(chunk.content)}\ncontent2: {repr(text[s:e])}")
+            print(repr(chunk.content) == repr(text[s:e]))
+        results = self._to_minimal_source(chunks, path)
+        self._results += results
+
